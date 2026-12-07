@@ -14,7 +14,7 @@ Animated header banner, plain dark readable chat.
 
 ## Install
 Download the APK above, open it on your phone (allow unknown apps), then tap **IMPORT MODEL** and pick your `.litertlm`.
-SHA-256 of the committed APK: `59788b32212a80e5a9d533bcab22533bdcc9bbc55e46174663bd2ac65e3d0eb0`
+SHA-256 of the committed APK: `4f69f8f8f354b568fd9664c07e2a0ef74397508e5345855868b21243dde78f6a`
 
 ## Build
 `flake.nix` pins the whole toolchain (JDK 21, Gradle 9, Android SDK 37, AGP 9.2.1):
@@ -25,9 +25,14 @@ nix develop --command bash -c 'export GRADLE_USER_HOME=$PWD/.gradle-home && grad
 GitHub Actions builds it too (`.github/workflows/build-apk.yml`).
 
 ## Model
-Install the app, open it, tap **IMPORT MODEL** and pick your `.litertlm` file (it is copied into the app's private
-files dir). Or copy it yourself to `/sdcard/Android/data/com.vtlo.unrestrict3d/files/model.litertlm`
-and reopen. Loading happens once, on GPU first, CPU if the driver refuses.
+Tap **MODEL** in the header:
+- **Load from storage**: pick any `.litertlm` file; it is copied into the app and selected.
+- **Hugging Face**: type `owner/name` (+ an access token for gated or private repos), **Find** the `.litertlm` files, pick one and **Download** (resumable, progress + cancel). The token only goes to huggingface.co and stays on the phone.
+- Several models can stay installed; the radio button switches between them, ✕ deletes.
+- **Context window**: 2k to 32k tokens, also switchable from the bar above the message box (bigger = more RAM, reloads the model).
+
+Chat panel: **↺ RESET** clears the model's memory and the chat; **Auto-reset** starts a fresh context by itself when the window is about 85% full.
+Loading happens once, on GPU first, CPU if the driver refuses. You can also copy a file to `/sdcard/Android/data/com.vtlo.unrestrict3d/files/model.litertlm`.
 
 ## Skills & tools (same idea as AI Edge Gallery's Agent Skills)
 Tap **SKILLS** in the header. Off by default, so the plain chat stays exactly the tested path.

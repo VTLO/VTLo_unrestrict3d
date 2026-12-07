@@ -36,6 +36,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.ai.edge.litertlm.*
 import com.vtlo.unrestrict3d.skills.*
+import com.vtlo.unrestrict3d.models.*
+import android.provider.OpenableColumns
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import kotlinx.coroutines.CancellationException
@@ -69,6 +72,17 @@ data class UiState(
     val mcp: List<McpServer> = emptyList(),
     val skillsMsg: String = "",
     val skillsBusy: Boolean = false,
+    val ctxWindow: Int = 4096,
+    val ctxFrom: Int = 0,
+    val autoReset: Boolean = true,
+    val models: List<Pair<String, Long>> = emptyList(),
+    val activeModel: String = "",
+    val hfFiles: List<Pair<String, Long>> = emptyList(),
+    val hfMsg: String = "",
+    val hfBusy: Boolean = false,
+    val dlName: String = "",
+    val dlMb: Long = 0,
+    val dlTotalMb: Long = 0,
 )
 
 /** LiteRT-LM engine + streaming chat state (engine code identical to the tested build). */
@@ -77,7 +91,93 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     val ui = _ui.asStateFlow()
     private var engine: Engine? = null
     private var conversation: Conversation? = null
-    private val modelFile = File(app.getExternalFilesDir(null), "model.litertlm")
+    val models = ModelStore(app)
+    private val modelFile: File get() = models.activeFile() ?: models.fileFor("model.litertlm")
+    @Volatile private var dlCancel = false
+
+    fun refreshModels() = _ui.update {
+        it.copy(
+            models = models.list().map { f -> f.name to (f.length() shr 20) },
+            activeModel = models.activeFile()?.name ?: "",
+            ctxWindow = models.ctxTokens, autoReset = models.autoReset,
+        )
+    }
+
+    private fun closeEngine() {
+        runCatching { conversation?.close() }; runCatching { engine?.close() }
+        conversation = null; engine = null
+    }
+
+    /** Reloads the engine (model or context size changed). */
+    private fun reload(clearChat: Boolean, note: String? = null) {
+        if (_ui.value.generating) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { closeEngine() }
+            _ui.update {
+                val msgs = if (clearChat) emptyList() else it.messages + listOfNotNull(note?.let { n -> ChatMsg(n, false) })
+                it.copy(ready = false, error = null, messages = msgs, ctxFrom = msgs.size)
+            }
+            refreshModels()
+            initEngine()
+        }
+    }
+
+    fun selectModel(name: String) { if (name == models.active && _ui.value.ready) return; models.active = name; reload(true) }
+    fun deleteModel(name: String) {
+        val wasActive = models.activeFile()?.name == name
+        if (wasActive) viewModelScope.launch { withContext(Dispatchers.IO) { closeEngine() }; models.delete(name); _ui.update { it.copy(ready = false, messages = emptyList(), ctxFrom = 0) }; refreshModels(); initEngine() }
+        else { models.delete(name); refreshModels() }
+    }
+    fun setCtx(n: Int) { if (n == models.ctxTokens) return; models.ctxTokens = n; reload(false, "Context window set to $n tokens (new context)") }
+    fun setAutoReset(b: Boolean) { models.autoReset = b; refreshModels() }
+
+    /** Clears the model's memory and the visible chat. */
+    fun resetContext() {
+        val e = engine ?: return
+        if (_ui.value.generating) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching { conversation?.close() }
+                conversation = makeConversation(e)
+            }
+            _ui.update { it.copy(messages = emptyList(), ctxFrom = 0) }
+        }
+    }
+
+    fun hfFind(repo: String, token: String) {
+        models.hfRepo = repo; models.hfToken = token
+        viewModelScope.launch {
+            _ui.update { it.copy(hfBusy = true, hfMsg = "Searching…", hfFiles = emptyList()) }
+            val r = withContext(Dispatchers.IO) { runCatching { Hf.listFiles(repo, token) } }
+            _ui.update {
+                r.fold({ l -> it.copy(hfBusy = false, hfFiles = l, hfMsg = if (l.isEmpty()) "No .litertlm file in this repo" else "${l.size} file(s)") },
+                    { e -> it.copy(hfBusy = false, hfMsg = e.message ?: "failed") })
+            }
+        }
+    }
+
+    fun hfDownload(repo: String, file: String, token: String) {
+        if (_ui.value.dlName.isNotEmpty() || file.isBlank()) return
+        models.hfRepo = repo; models.hfToken = token
+        dlCancel = false
+        val name = file.substringAfterLast('/')
+        viewModelScope.launch {
+            _ui.update { it.copy(dlName = name, dlMb = 0, dlTotalMb = 0, hfMsg = "Downloading…") }
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    Hf.download(repo, file, token, File(models.dir, name), { d, t -> _ui.update { u -> u.copy(dlMb = d shr 20, dlTotalMb = t shr 20) } }, { dlCancel })
+                }
+            }
+            _ui.update { it.copy(dlName = "") }
+            r.fold({
+                _ui.update { u -> u.copy(hfMsg = "Downloaded $name") }
+                models.active = name; reload(true)
+            }, { e ->
+                _ui.update { u -> u.copy(hfMsg = if (e is InterruptedException) "Cancelled (partial file kept, resumes next time)" else (e.message ?: "failed")) }
+            })
+        }
+    }
+    fun cancelDownload() { dlCancel = true }
     private val store = SkillStore(app)
     @Volatile private var curIdx = -1
     private var skillsDirty = false
@@ -153,26 +253,29 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         refreshSkills()
+        refreshModels()
         initEngine()
     }
 
     @OptIn(ExperimentalApi::class)
     private fun initEngine() {
         viewModelScope.launch {
-            if (!modelFile.exists()) {
+            val mf = modelFile
+            if (!mf.exists()) {
                 _ui.update {
                     it.copy(
                         status = "No model yet",
-                        error = "Tap IMPORT MODEL and pick the model file (.litertlm).\n\n" +
-                                "Or copy it to:\n${modelFile.absolutePath}",
+                        error = "Open MODEL to import a .litertlm file from storage or download one from Hugging Face.\n\n" +
+                                "Or copy a file to:\n${models.fileFor("model.litertlm").absolutePath}",
                     )
                 }
                 return@launch
             }
+            val ctxTok = models.ctxTokens
             withContext(Dispatchers.IO) {
                 Engine.setNativeMinLogSeverity(LogSeverity.ERROR)
                 val mtp = runCatching {                 // does the .litertlm ship an MTP drafter?
-                    ModelInfo.from(modelFile.absolutePath).use { (it as? LlmCapability)?.hasSpeculativeDecodingSupport() ?: false }
+                    ModelInfo.from(mf.absolutePath).use { (it as? LlmCapability)?.hasSpeculativeDecodingSupport() ?: false }
                 }.getOrDefault(false)
                 val cache = getApplication<Application>().cacheDir.absolutePath
                 // GPU+MTP first, CPU fallback. enableSpeculativeDecoding is read at Engine() build.
@@ -185,8 +288,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     val ok = runCatching {
                         val e = Engine(
                             EngineConfig(
-                                modelPath = modelFile.absolutePath, backend = be,
-                                maxNumTokens = 4096, cacheDir = cache,
+                                modelPath = mf.absolutePath, backend = be,
+                                maxNumTokens = ctxTok, cacheDir = cache,
                             )
                         )
                         e.initialize()
@@ -207,6 +310,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Copies the picked model file into the app's files dir, then loads it. */
+    private var importedName = ""
     fun importModel(uri: Uri) {
         if (_ui.value.importing || _ui.value.generating) return
         viewModelScope.launch {
@@ -215,7 +319,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching {
                     runCatching { conversation?.close() }; runCatching { engine?.close() }
                     conversation = null; engine = null
-                    val part = File(modelFile.path + ".part")
+                    var name = "imported.litertlm"
+                    getApplication<Application>().contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) name = c.getString(0) ?: name
+                    }
+                    name = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    if (!name.endsWith(".litertlm")) name += ".litertlm"
+                    if (name == "model.litertlm") name = "model-imported.litertlm"
+                    val target = File(models.dir, name)
+                    importedName = name
+                    val part = File(target.path + ".part")
                     getApplication<Application>().contentResolver.openInputStream(uri)!!.use { inp ->
                         part.outputStream().use { out ->
                             val buf = ByteArray(1 shl 20)
@@ -227,19 +340,36 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             }
                         }
                     }
-                    modelFile.delete()
-                    check(part.renameTo(modelFile)) { "rename failed" }
+                    target.delete()
+                    check(part.renameTo(target)) { "rename failed" }
                 }
             }
             _ui.update { it.copy(importing = false, ready = false) }
-            if (ok.isSuccess) initEngine()
+            if (ok.isSuccess) { models.active = importedName; _ui.update { it.copy(messages = emptyList(), ctxFrom = 0) }; refreshModels(); initEngine() }
             else _ui.update { it.copy(status = "Import failed", error = ok.exceptionOrNull()?.message ?: "unknown error") }
         }
     }
 
+    private fun usedTokens(): Int = (_ui.value.messages.drop(_ui.value.ctxFrom).sumOf { it.text.length + it.tools.length } / 3.6).toInt()
+
     fun send(text: String) {
-        val conv = conversation ?: return
         if (_ui.value.generating || text.isBlank()) return
+        val e = engine
+        val need = usedTokens() + (text.length / 3.6).toInt() + 600
+        if (models.autoReset && e != null && need > models.ctxTokens * 0.85) {
+            // context nearly full: start a fresh model context, keep the visible chat
+            _ui.update { it.copy(generating = true) }
+            viewModelScope.launch {
+                withContext(Dispatchers.IO) { runCatching { conversation?.close() }; conversation = makeConversation(e) }
+                _ui.update { it.copy(generating = false, messages = it.messages + ChatMsg("Context was full: started a fresh context.", false)) }
+                _ui.update { it.copy(ctxFrom = it.messages.size) }
+                doSend(text)
+            }
+        } else doSend(text)
+    }
+
+    private fun doSend(text: String) {
+        val conv = conversation ?: return
         val msgs = _ui.value.messages + ChatMsg(text, true) + ChatMsg("", false, streaming = true)
         val idx = msgs.lastIndex
         curIdx = idx
@@ -322,18 +452,23 @@ fun ChatScreen(vm: ChatViewModel = viewModel()) {
     }
     val chatMode = ui.messages.isNotEmpty()
     var showSkills by remember { mutableStateOf(false) }
+    var showModels by remember { mutableStateOf(false) }
+    if (showModels) ModelSheet(ui, vm) { showModels = false }
     if (showSkills) SkillsSheet(ui, vm) { showSkills = false; vm.applySkills() }
     Scaffold(
         containerColor = BG,
         bottomBar = {
-            InputBar(
-                input, { input = it }, ui.ready, ui.generating,
-                onSend = { vm.send(input); input = "" }, onStop = vm::stop
-            )
+            Column {
+                if (ui.ready) ContextBar(ui, vm)
+                InputBar(
+                    input, { input = it }, ui.ready, ui.generating,
+                    onSend = { vm.send(input); input = "" }, onStop = vm::stop
+                )
+            }
         },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
-            Header(ui, chatMode) { showSkills = true }
+            Header(ui, chatMode, { showSkills = true }) { showModels = true }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (!chatMode) {
                     Image(
@@ -349,9 +484,7 @@ fun ChatScreen(vm: ChatViewModel = viewModel()) {
                 val none = PaddingValues(0.dp)
                 when {
                     ui.importing -> Hint("Importing…", "${ui.importMb} MB copied", none, spinner = true)
-                    ui.error != null -> Hint(ui.status, ui.error!!, none, mono = true, action = "IMPORT MODEL") {
-                        picker.launch(arrayOf("*/*"))
-                    }
+                    ui.error != null -> Hint(ui.status, ui.error!!, none, mono = true, action = "MODEL") { showModels = true }
                     !ui.ready -> Hint(ui.status, null, none, spinner = true)
                     !chatMode -> Hint("", ui.backend.ifEmpty { "Ready" }, none)
                     else -> LazyColumn(
@@ -367,7 +500,7 @@ fun ChatScreen(vm: ChatViewModel = viewModel()) {
 }
 
 @Composable
-private fun Header(ui: UiState, chatMode: Boolean, onSkills: () -> Unit) {
+private fun Header(ui: UiState, chatMode: Boolean, onSkills: () -> Unit, onModel: () -> Unit) {
     val h = if (chatMode) 84.dp else 120.dp
     val inset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     Box(Modifier.fillMaxWidth().height(h + inset)) {
@@ -378,6 +511,7 @@ private fun Header(ui: UiState, chatMode: Boolean, onSkills: () -> Unit) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("VTLo_unrestrict3d", color = TEXT, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                TextButton(onModel) { Text("MODEL", color = OLIVE) }
                 TextButton(onSkills) { Text(if (ui.skillsOn) "SKILLS ●" else "SKILLS", color = OLIVE) }
             }
             if (ui.ready && ui.backend.isNotEmpty())
@@ -515,6 +649,98 @@ private fun SkillsSheet(ui: UiState, vm: ChatViewModel, onClose: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             Button(onClose, Modifier.fillMaxWidth()) { Text("APPLY") }
             Text("Applying starts a fresh model context so the new tools are known.", color = TEXT, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+
+@Composable
+private fun ContextBar(ui: UiState, vm: ChatViewModel) {
+    val used = (ui.messages.drop(ui.ctxFrom).sumOf { it.text.length + it.tools.length } / 3.6).toInt()
+    var menu by remember { mutableStateOf(false) }
+    Surface(color = BG) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton({ vm.resetContext() }, enabled = !ui.generating, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)) {
+                Text("↺ RESET", color = OLIVE)
+            }
+            Spacer(Modifier.width(8.dp))
+            Box {
+                TextButton({ menu = true }) { Text("ctx ~$used / ${ui.ctxWindow} ▾", color = if (used > ui.ctxWindow * 0.8) Color(0xFFFFB4A8) else TEXT) }
+                DropdownMenu(menu, { menu = false }) {
+                    listOf(2048, 4096, 8192, 16384, 32768).forEach { n ->
+                        DropdownMenuItem(
+                            text = { Text(if (n == ui.ctxWindow) "● $n tokens" else "$n tokens") },
+                            onClick = { menu = false; vm.setCtx(n) },
+                        )
+                    }
+                    Text("Bigger = more RAM. Reloads the model.", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Text("Auto-reset", color = TEXT, style = MaterialTheme.typography.labelMedium)
+            Spacer(Modifier.width(6.dp))
+            Switch(ui.autoReset, { vm.setAutoReset(it) }, modifier = Modifier.height(28.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ModelSheet(ui: UiState, vm: ChatViewModel, onClose: () -> Unit) {
+    var repo by remember { mutableStateOf(vm.models.hfRepo) }
+    var token by remember { mutableStateOf(vm.models.hfToken) }
+    var file by remember { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) { vm.importModel(u); onClose() } }
+    LaunchedEffect(Unit) { vm.refreshModels() }
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = Color(0xFF1A1A1C), contentColor = TEXT) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Model", color = TEXT, style = MaterialTheme.typography.titleMedium)
+            Text("INSTALLED", color = OLIVE, style = MaterialTheme.typography.labelMedium)
+            if (ui.models.isEmpty()) Text("No model yet.", color = TEXT, style = MaterialTheme.typography.bodySmall)
+            ui.models.forEach { (name, mb) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(name == ui.activeModel, { vm.selectModel(name) })
+                    Column(Modifier.weight(1f)) {
+                        Text(name, color = TEXT, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                        Text("$mb MB", color = TEXT, style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton({ vm.deleteModel(name) }, enabled = !ui.generating) { Text("✕", color = TEXT) }
+                }
+            }
+            OutlinedButton({ picker.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) { Text("LOAD FROM STORAGE") }
+            Spacer(Modifier.height(4.dp))
+            Text("HUGGING FACE", color = OLIVE, style = MaterialTheme.typography.labelMedium)
+            OutlinedTextField(repo, { repo = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Repo (owner/name)") })
+            OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Access token (optional)") },
+                visualTransformation = PasswordVisualTransformation())
+            Button({ vm.hfFind(repo, token) }, enabled = repo.contains('/') && !ui.hfBusy && ui.dlName.isEmpty()) { Text("FIND .litertlm FILES") }
+            ui.hfFiles.forEach { (n, size) ->
+                OutlinedButton({ file = n }, Modifier.fillMaxWidth()) {
+                    Text((if (file == n) "● " else "") + n + (if (size > 0) "  ·  ${size shr 20} MB" else ""), color = TEXT, maxLines = 2)
+                }
+            }
+            OutlinedTextField(file, { file = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("File name") })
+            if (ui.dlName.isNotEmpty()) {
+                LinearProgressIndicator(
+                    progress = { if (ui.dlTotalMb > 0) (ui.dlMb.toFloat() / ui.dlTotalMb).coerceIn(0f, 1f) else 0f },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text("${ui.dlMb} / ${ui.dlTotalMb} MB", color = TEXT, style = MaterialTheme.typography.bodySmall)
+                OutlinedButton({ vm.cancelDownload() }) { Text("CANCEL") }
+            } else {
+                Button({ vm.hfDownload(repo, file, token) }, enabled = repo.contains('/') && file.isNotBlank() && !ui.hfBusy) { Text("DOWNLOAD") }
+            }
+            if (ui.hfMsg.isNotBlank()) Text(ui.hfMsg, color = OLIVE, style = MaterialTheme.typography.bodySmall)
+            Text("The token is only sent to huggingface.co and stays on this phone.", color = TEXT, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(4.dp))
+            Text("CONTEXT WINDOW", color = OLIVE, style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(2048, 4096, 8192, 16384, 32768).forEach { n ->
+                    FilterChip(n == ui.ctxWindow, { vm.setCtx(n) }, label = { Text(if (n >= 1024) "${n / 1024}k" else "$n") })
+                }
+            }
+            Text("Bigger windows need more RAM and reload the model.", color = TEXT, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(16.dp))
         }
     }
