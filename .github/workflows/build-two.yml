@@ -1,0 +1,36 @@
+name: build-two
+on:
+  push: { branches: [main], paths: ['two/**', '.github/workflows/build-two.yml'] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults: { run: { working-directory: two } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: two/.nvmrc }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: Android SDK packages
+        working-directory: .
+        run: |
+          export ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.3.13750724" "cmake;3.22.1"
+          [ -e $ANDROID_HOME/platforms/android-37 ] || ln -s android-37.0 $ANDROID_HOME/platforms/android-37
+      - run: yarn install --frozen-lockfile || yarn install
+      - name: Placeholder config (offline build)
+        run: |
+          cp .env.example .env
+          echo '{"project_info":{"project_number":"000000000000","project_id":"dummy","storage_bucket":"dummy.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:000000000000:android:0000000000000000","android_client_info":{"package_name":"com.vtlop3n"}},"api_key":[{"current_key":"dummy"}]}]}' > android/app/google-services.json
+      - run: cd android && NODE_ENV=production ./gradlew assembleProdRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/prod/release/app-prod-release.apk ../VTLo_unrestrict3d-arm64TWO.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: app-two, path: VTLo_unrestrict3d-arm64TWO.apk }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          files: VTLo_unrestrict3d-arm64TWO.apk

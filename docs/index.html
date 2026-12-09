@@ -1,29 +1,49 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VTLo_unrestrict3d</title>
 <style>
-:root{--bg:#111112;--tx:#f2f2ec;--mid:#a9aca3;--ol:#b2c99c;--ln:#2b2d28}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.55 ui-monospace,Consolas,monospace}
-.w{max-width:760px;margin:auto;padding:0 18px 60px}
-img.b{width:100%;display:block}
-h1{font-size:clamp(26px,6vw,40px);margin:.9em 0 .2em}
-p.s{color:var(--mid);margin:0 0 1.4em}
-.btn{display:block;text-align:center;padding:16px 18px;margin:12px 0;border:1px solid var(--ol);border-radius:14px;color:var(--ol);text-decoration:none;font-weight:700;background:#b2c99c14}
-.btn:hover{background:#b2c99c2a}
-.btn small{display:block;color:var(--mid);font-weight:400}
-ol{padding-left:1.2em}li{margin:.5em 0}
-code{background:#1b1c1a;border:1px solid var(--ln);border-radius:6px;padding:1px 6px;word-break:break-all}
-.f{color:var(--mid);font-size:14px;margin-top:2em}
-</style></head><body><div class="w">
-<img class="b" src="banner.gif" alt="VTLo_unrestrict3d">
+:root{--bg:#181819;--pn:#1e1e20;--cd:#2e2e31;--ln:#343437;--tx:#ebebe6;--mid:#bebeb9;--dim:#706f6c;--gd:#f0aa28}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 system-ui,sans-serif}
+.w{max-width:820px;margin:auto;padding:18px}
+.p{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:22px}
+h1{margin:0 0 4px;font-size:clamp(24px,5vw,32px)}
+.q{color:var(--mid);margin:0 0 14px}
+.sel{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.c{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid var(--ln);border-radius:10px;padding:12px 16px;color:var(--dim)}
+.c b{display:block;font-size:19px}.c small{font-size:12px}
+.c[aria-pressed=true]{background:var(--cd);border:2px solid var(--gd);color:var(--tx);padding:11px 15px}
+.c[aria-pressed=true] b{color:var(--gd)}
+hr{border:0;border-top:1px solid var(--ln);margin:18px 0}
+canvas{width:100%;height:120px;display:block}
+.lg{display:flex;gap:22px;color:var(--mid);font-size:12px;border-top:1px solid var(--ln);padding-top:12px;margin-top:12px}
+.lg i{display:inline-block;width:22px;height:2px;vertical-align:middle;margin-right:8px;background:#969692}.lg i.g{background:var(--gd)}
+table{width:100%;border-collapse:collapse;margin-top:6px}td{padding:9px 0;border-bottom:1px solid var(--ln);vertical-align:top}td:first-child{color:var(--dim);width:36%}
+.dl{display:block;text-align:center;margin-top:18px;padding:15px;border:2px solid var(--gd);border-radius:10px;color:var(--gd);font-weight:700;text-decoration:none;background:#f0aa2814}
+.dl:hover{background:#f0aa2830}.dl small{display:block;color:var(--mid);font-weight:400}
+.f{color:var(--dim);font-size:13px;margin-top:16px}
+</style></head><body><div class="w"><div class="p">
 <h1>VTLo_unrestrict3d</h1>
-<p class="s">Offline on-device chat. GPU + MTP, CPU fallback. No internet permission.</p>
-<a class="btn" href="https://github.com/VTLO/VTLo_unrestrict3d/raw/main/releases/VTLo_unrestrict3d-arm64.apk">⬇ Download APK (arm64, ~90 MB)<small>Android 12+ · debug-signed</small></a>
-<a class="btn" href="https://github.com/VTLO/VTLo_unrestrict3d">Source on GitHub</a>
-<h2>Install</h2>
-<ol>
-<li>Download the APK, open it, allow “install unknown apps” for your browser.</li>
-<li>Open the app, tap <b>IMPORT MODEL</b>, pick your <code>.litertlm</code> file.</li>
-<li>Wait for the backend line (e.g. <b>GPU · MTP</b>), then chat.</li>
-</ol>
-<p class="f">Reinstalling over an older build signed with another key requires uninstalling first.</p>
-</div></body></html>
+<p class="q">Choose a build to view:</p>
+<div class="sel">
+<button class="c" id="b0" aria-pressed="true"><b>ONE</b><small>LiteRT-LM · minimal chat</small></button>
+<button class="c" id="b1" aria-pressed="false"><b>TWO</b><small>llama.cpp · full suite</small></button>
+</div>
+<hr><canvas id="cv" width="1600" height="240"></canvas>
+<div class="lg"><span><i></i>Wave</span><span><i class="g"></i><span id="lb">ONE</span></span></div>
+<table id="tb"></table>
+<a class="dl" id="dl" href="#"></a>
+<p class="f">Debug-signed APKs. ONE and TWO use different app ids and install side by side; reinstalling over a build signed with another key requires uninstalling first.</p>
+</div></div>
+<script>
+var D=[{n:'ONE',f:'VTLo_unrestrict3d-arm64.apk',u:'https://github.com/VTLO/VTLo_unrestrict3d/releases/latest/download/VTLo_unrestrict3d-arm64.apk',r:[['Engine','LiteRT-LM (.litertlm)'],['Focus','Crash-free, plain dark chat'],['GPU / NPU','GPU with MTP, CPU fallback'],['Skills & MCP','Agent Skills + MCP servers'],['Languages','English'],['Android','12+ · arm64']]},
+{n:'TWO',f:'VTLo_unrestrict3d-arm64TWO.apk',u:'https://github.com/VTLO/VTLo_unrestrict3d/releases/latest/download/VTLo_unrestrict3d-arm64TWO.apk',r:[['Engine','llama.cpp (GGUF) + Whisper + on-device TTS'],['Focus','Models, voices, tools, benchmark'],['GPU / NPU','OpenCL/Adreno GPU, Qualcomm Hexagon NPU'],['Skills & MCP','Tool use'],['Languages','16'],['Android','7+ · arm64']]}];
+var s=0,cv=document.getElementById('cv'),x=cv.getContext('2d');
+function pick(i){s=i;for(var k=0;k<2;k++)document.getElementById('b'+k).setAttribute('aria-pressed',k==i);
+document.getElementById('lb').textContent=D[i].n;
+document.getElementById('tb').innerHTML=D[i].r.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>'}).join('');
+var a=document.getElementById('dl');a.href=D[i].u;a.innerHTML='⬇ Download '+D[i].f+'<small>arm64 · debug-signed</small>'}
+b0.onclick=function(){pick(0)};b1.onclick=function(){pick(1)};pick(0);
+function draw(t){var W=cv.width,H=cv.height;x.clearRect(0,0,W,H);x.fillStyle='#f0aa28';
+for(var px=0;px<=W;px+=5){var u=px/W,y=s?0.8*Math.sin(u*25.13-t)+0.2*Math.sin(u*75.4-3*t):Math.sin(u*25.13-t);
+x.beginPath();x.arc(px,H/2-y*(H*0.4),s?2.4:2.8,0,7);x.fill()}requestAnimationFrame(function(n){draw(n/700)})}
+draw(0);
+</script></body></html>
