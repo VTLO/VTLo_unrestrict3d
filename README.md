@@ -1,7 +1,5 @@
 <p align="center"><img src="docs/banner.gif" alt="VTLo_unrestrict3d — ONE / TWO" width="100%"></p>
 
-<p align="center"><a href="https://vtlo.github.io/VTLo_unrestrict3d/"><b>🌐 Web page</b></a></p>
-
 # VTLo_unrestrict3d
 
 Two Android builds of the same idea: a private chat that runs a model on your phone. Choose a build:
