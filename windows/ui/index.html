@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VTLo_unrestrict3d</title>
+<style>
+:root{--bg:#181818;--card:#1d1e20;--sel:#2d2e31;--rule:#323234;--gold:#ca9b44;--title:#ebd095;--text:#ede6d6;--muted:#7d6f4f;--r:12px}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+body{display:flex;flex-direction:column;padding:10px 12px 12px;gap:8px}
+button,input,textarea{font:inherit;color:inherit}
+.head{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);padding:14px 16px;flex:none}
+.head h1{margin:0;color:var(--title);font-size:26px;font-weight:700}
+.compact .head h1{font-size:20px}
+.sub{color:var(--title);font-size:13px;margin-top:4px}
+.compact .sub,.compact .wave,.compact .legend{display:none}
+.tabs{display:flex;gap:10px;margin-top:10px}
+.tab{flex:1;text-align:left;background:var(--card);border:1px solid var(--rule);border-radius:var(--r);padding:9px 14px;cursor:pointer}
+.tab b{display:block;font-size:17px;color:var(--muted)}
+.tab small{color:var(--muted);font-size:11px}
+.tab.on{background:var(--sel);border:1.5px solid var(--gold)}
+.tab.on b{color:var(--gold)}.tab.on small{color:var(--title)}
+.wave{margin-top:12px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);height:64px}
+.wave canvas{width:100%;height:100%;display:block}
+.legend{display:flex;gap:22px;margin-top:8px;color:var(--title);font-size:12px}
+.legend i{display:inline-block;width:22px;height:2px;background:var(--gold);vertical-align:middle;margin-right:8px}
+#chat{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:2px}
+.hint{margin:auto;text-align:center;color:var(--text);max-width:320px}
+.hint pre{white-space:pre-wrap;text-align:left;color:var(--title);font:12px Consolas,monospace}
+.row{display:flex}.row.u{justify-content:flex-end}
+.b{max-width:92%;border-radius:var(--r);padding:9px 12px;white-space:pre-wrap;word-wrap:break-word;background:var(--card);border:1px solid var(--rule)}
+.u .b{background:var(--sel);border:1.5px solid var(--gold)}
+.tl{color:var(--muted);font:12px Consolas,monospace;display:block}
+.note{align-self:center;color:var(--muted);font-size:12px}
+.ctx{display:flex;align-items:center;gap:8px;flex:none}
+.btn{background:transparent;border:1px solid rgba(202,155,68,.6);color:var(--gold);border-radius:var(--r);padding:5px 12px;cursor:pointer}
+.btn:hover{background:rgba(202,155,68,.1)}.btn:disabled{opacity:.4;cursor:default}
+.btn.fill{background:var(--gold);color:#1a1405;border-color:var(--gold);font-weight:600}
+select{background:var(--card);border:1px solid var(--rule);color:var(--title);border-radius:8px;padding:4px 6px}
+.sp{flex:1}
+.sw{display:flex;align-items:center;gap:6px;color:var(--title);font-size:12px;cursor:pointer}
+.sw input{accent-color:var(--gold)}
+.in{display:flex;gap:8px;flex:none}
+textarea{flex:1;resize:none;background:var(--card);border:1px solid var(--rule);border-radius:var(--r);padding:9px 12px;outline:none;max-height:140px}
+textarea:focus,.f:focus{border-color:var(--gold)}
+.send{width:44px;border-radius:var(--r);border:0;background:var(--gold);color:#1a1405;font-size:18px;cursor:pointer}
+.send:disabled{opacity:.35;cursor:default}
+.over{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end}
+.over.show{display:flex}
+.sheet{background:var(--card);border:1px solid var(--rule);border-radius:16px 16px 0 0;width:100%;max-height:88%;overflow:auto;padding:16px 18px 20px;display:flex;flex-direction:column;gap:10px}
+.sheet h2{margin:0;color:var(--title);font-size:18px}
+.lab{color:var(--gold);font-size:11px;letter-spacing:.08em;margin-top:6px}
+.f{width:100%;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:8px 10px;outline:none}
+.m{display:flex;align-items:center;gap:8px}.m div{flex:1;word-break:break-all}.m small{color:var(--muted);display:block}
+.m input{accent-color:var(--gold)}.x{background:none;border:0;color:var(--text);cursor:pointer;font-size:16px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--rule);border-radius:8px;padding:4px 10px;cursor:pointer;background:var(--bg)}
+.chip.on{border-color:var(--gold);color:var(--gold)}
+.bar{height:6px;background:var(--bg);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
+.small{color:var(--muted);font-size:12px}.err{color:#ffb4a8}
+</style></head>
+<body>
+<div class="head" id="head">
+  <h1>VTLo_unrestrict3d</h1>
+  <div class="sub">On-device · unrestricted · plan once, run as code</div>
+  <div class="tabs">
+    <div class="tab" id="tabM" onclick="openSheet()"><b>MODEL</b><small id="tabMs">load a model</small></div>
+    <div class="tab" id="tabT" onclick="toggleTools()"><b>TOOLS</b><small id="tabTs">tools off</small></div>
+  </div>
+  <div class="wave"><canvas id="cv"></canvas></div>
+  <div class="legend"><span><i></i>Wave</span><span><i></i><span id="lg">Idle</span></span></div>
+</div>
+<div id="chat"></div>
+<div class="ctx" id="ctxbar" style="display:none">
+  <button class="btn" id="rst" onclick="api('/api/reset')">↺ RESET</button>
+  <select id="ctxsel" onchange="api('/api/ctx',{n:+this.value})"></select>
+  <span class="small" id="used"></span><span class="sp"></span>
+  <label class="sw"><input type="checkbox" id="auto" onchange="api('/api/autoreset',{on:this.checked})">Auto-reset</label>
+</div>
+<div class="in">
+  <textarea id="inp" rows="1" placeholder="Message" disabled></textarea>
+  <button class="send" id="send" onclick="sendMsg()" disabled>➤</button>
+</div>
+
+<div class="over" id="over" onclick="if(event.target===this)closeSheet()"><div class="sheet">
+  <h2>Model</h2>
+  <div class="lab">INSTALLED</div><div id="inst"></div>
+  <button class="btn" onclick="pick()">LOAD FROM THIS PC</button>
+  <div class="lab">HUGGING FACE</div>
+  <input class="f" id="repo" placeholder="Repo (owner/name)">
+  <input class="f" id="tok" type="password" placeholder="Access token (optional)">
+  <button class="btn fill" onclick="hfFind()">FIND .litertlm FILES</button>
+  <div id="files"></div>
+  <input class="f" id="fname" placeholder="File name">
+  <div id="dlbox"></div>
+  <div class="small">The token is only sent to huggingface.co and stays on this PC.</div>
+  <div class="lab">CONTEXT WINDOW</div><div class="chips" id="chips"></div>
+  <div class="small">Bigger windows need more RAM and reload the model.</div>
+  <button class="btn" onclick="closeSheet()">CLOSE</button>
+</div></div>
+
+<script>
+let S={},busy=false,sheet=false;
+const $=id=>document.getElementById(id);
+async function api(p,b){const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});const j=await r.json().catch(()=>({}));if(j.error)alert(j.error);await refresh();return j}
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+
+// dotted wave (the banner's sine); second harmonic while generating
+const cv=$('cv'),cx=cv.getContext('2d');let ph=0;
+function wave(){const w=cv.clientWidth,h=cv.clientHeight;if(!w){requestAnimationFrame(wave);return}
+ if(cv.width!==w*devicePixelRatio){cv.width=w*devicePixelRatio;cv.height=h*devicePixelRatio}
+ cx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);cx.clearRect(0,0,w,h);cx.fillStyle='#ca9b44';
+ const g=S.generating;ph+=g?.07:.025;
+ for(let i=0;i<=160;i++){const a=i/160*4*Math.PI+ph;let y=Math.sin(a);if(g)y=.8*y+.35*Math.sin(3*a);
+  cx.beginPath();cx.arc(w*i/160,h/2-y*h*.36,2.1,0,7);cx.fill()}
+ requestAnimationFrame(wave)}
+wave();
+
+function render(){
+ const chat=$('chat'),near=chat.scrollHeight-chat.scrollTop-chat.clientHeight<80;
+ const msgs=S.messages||[];
+ document.body.classList.toggle('compact',msgs.length>0);
+ $('tabM').classList.toggle('on',!!S.ready);
+ $('tabMs').textContent=S.ready&&S.backend?S.backend:(S.status||'load a model');
+ $('tabT').classList.toggle('on',!!S.tools);$('tabTs').textContent=S.tools?'tools on':'tools off';
+ $('lg').textContent=S.generating?'Generating':'Idle';
+ let h='';
+ if(!S.ready||!msgs.length){
+  h=`<div class="hint"><b>${esc(S.status||'')}</b>`+(S.error?`<pre class="err">${esc(S.error)}</pre>`:'')+`</div>`;
+ }
+ if(S.ready)for(const m of msgs){
+  if(m.role==='note')h+=`<div class="note">${esc(m.text)}</div>`;
+  else h+=`<div class="row ${m.role==='user'?'u':''}"><div class="b">${m.tools?`<span class="tl">${esc(m.tools.trim())}</span>`:''}${esc(m.text||'')}</div></div>`}
+ if(!busy)chat.innerHTML=h;
+ if(near)chat.scrollTop=chat.scrollHeight;
+ $('ctxbar').style.display=S.ready?'flex':'none';
+ const sel=$('ctxsel');if(sel.dataset.v!=S.ctx){sel.innerHTML=(S.ctx_choices||[]).map(n=>`<option value="${n}" ${n==S.ctx?'selected':''}>ctx ${n}</option>`).join('');sel.dataset.v=S.ctx}
+ $('used').textContent='~'+(S.used||0)+' / '+S.ctx;$('used').className='small'+((S.used||0)>S.ctx*.8?' err':'');
+ $('auto').checked=!!S.auto_reset;$('rst').disabled=!!S.generating;
+ const can=!!S.ready&&!S.generating;$('inp').disabled=!can;$('send').disabled=!can&&!S.generating;$('send').textContent=S.generating?'■':'➤';
+ if(sheet)renderSheet();
+}
+function renderSheet(){
+ if(document.activeElement&&['repo','tok','fname'].includes(document.activeElement.id)){} 
+ $('inst').innerHTML=(S.models||[]).length?S.models.map(m=>`<div class="m"><input type="radio" ${m.name===S.active?'checked':''} onclick='api("/api/select",{name:${JSON.stringify(m.name)}})'><div>${esc(m.name)}<small>${m.mb} MB</small></div><button class="x" onclick='api("/api/delete",{name:${JSON.stringify(m.name)}})'>✕</button></div>`).join(''):'<div class="small">No model yet.</div>';
+ if($('repo').dataset.i!=='1'){$('repo').value=S.hf_repo||'';$('tok').value=S.hf_token||'';$('repo').dataset.i='1'}
+ $('files').innerHTML=(S.hf_files||[]).map(f=>`<button class="btn" style="width:100%;text-align:left;margin-bottom:6px" onclick='$("fname").value=${JSON.stringify(f.name)}'>${esc(f.name)}${f.size?'  ·  '+(f.size>>20)+' MB':''}</button>`).join('')+(S.hf_msg?`<div class="small err">${esc(S.hf_msg)}</div>`:'');
+ const d=S.dl||{};
+ $('dlbox').innerHTML=d.name?`<div class="bar"><i style="width:${d.total?Math.min(100,d.mb/d.total*100):0}%"></i></div><div class="small">${d.mb} / ${d.total} MB</div><button class="btn" onclick="api('/api/hf/cancel')">CANCEL</button>`
+  :`<button class="btn fill" onclick="hfDown()">DOWNLOAD</button>`+(d.msg?`<div class="small">${esc(d.msg)}</div>`:'');
+ $('chips').innerHTML=(S.ctx_choices||[]).map(n=>`<span class="chip ${n==S.ctx?'on':''}" onclick="api('/api/ctx',{n:${n}})">${n>=1024?n/1024+'k':n}</span>`).join('');
+}
+function openSheet(){sheet=true;$('over').classList.add('show');renderSheet()}
+function closeSheet(){sheet=false;$('over').classList.remove('show')}
+async function pick(){await api('/api/pick')}
+async function hfFind(){await api('/api/hf/find',{repo:$('repo').value,token:$('tok').value})}
+async function hfDown(){await api('/api/hf/download',{repo:$('repo').value,file:$('fname').value,token:$('tok').value})}
+function toggleTools(){api('/api/tools',{on:!S.tools})}
+
+async function sendMsg(){
+ if(S.generating){await api('/api/stop');return}
+ const t=$('inp').value.trim();if(!t||!S.ready)return;$('inp').value='';$('inp').style.height='';
+ busy=true;const chat=$('chat');
+ if(!(S.messages||[]).length)chat.innerHTML='';
+ chat.insertAdjacentHTML('beforeend',`<div class="row u"><div class="b">${esc(t)}</div></div>`);
+ chat.insertAdjacentHTML('beforeend','<div class="row"><div class="b" id="live"><span class="tl" id="lt"></span><span id="lx">▍</span></div></div>');
+ chat.scrollTop=chat.scrollHeight;S.generating=true;render();
+ let txt='';
+ try{
+  const r=await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})});
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+  for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+   let i;while((i=buf.indexOf('\n\n'))>=0){const ev=JSON.parse(buf.slice(6,i));buf=buf.slice(i+2);
+    if(ev.t==='text'){txt+=ev.text;$('lx').textContent=txt+' ▍'}
+    else if(ev.t==='tool'){$('lt').textContent+=ev.text+'\n'}
+    else if(ev.t==='note'){chat.insertAdjacentHTML('beforeend',`<div class="note">${esc(ev.text)}</div>`)}
+    else if(ev.t==='error'){$('lx').innerHTML=esc(txt)+`<div class="err">${esc(ev.text)}</div>`}
+    chat.scrollTop=chat.scrollHeight}}
+ }catch(e){}
+ busy=false;await refresh();
+}
+$('inp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMsg()}});
+$('inp').addEventListener('input',function(){this.style.height='auto';this.style.height=Math.min(140,this.scrollHeight)+'px'});
+async function refresh(){try{S=await (await fetch('/api/state')).json();render()}catch(e){}}
+refresh();setInterval(()=>{if(!busy)refresh()},1000);
+</script></body></html>

@@ -19,6 +19,19 @@ Direct download of ONE from the repo: [`releases/VTLo_unrestrict3d-arm64.apk`](h
 
 Both APKs are debug-signed. ONE and TWO use different app ids and install side by side; installing over a build signed with another key requires uninstalling first.
 
+
+### Windows
+
+ONE also runs on Windows 10/11 (x64): same chat, model manager (load from your PC or Hugging Face with a token), context reset / size / auto-reset, and the built-in `web_fetch` tool. It uses the LiteRT-LM Python runtime (GPU with MTP, CPU fallback) and shows the same UI in a native window.
+
+| | |
+| --- | --- |
+| **Portable app (.exe)** | [`VTLo_unrestrict3d-windows.zip`](https://github.com/VTLO/VTLo_unrestrict3d/releases/latest/download/VTLo_unrestrict3d-windows.zip) — unzip, run `VTLo_unrestrict3d.exe` (built by GitHub Actions on each push to `windows/`) |
+| **Source, runs right away** | [`VTLo_unrestrict3d-windows-source.zip`](https://github.com/VTLO/VTLo_unrestrict3d/raw/main/releases/VTLo_unrestrict3d-windows-source.zip) — unzip, double-click `run.bat` (needs Python 3.10+; installs its parts once) |
+| Source | [`windows/`](windows) |
+
+Skills / MCP servers are not in the Windows build yet. Models and settings live in `%LOCALAPPDATA%\VTLo_unrestrict3d`.
+
 ---
 
 ## ONE — minimal LiteRT-LM chat
