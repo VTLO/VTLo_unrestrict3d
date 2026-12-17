@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -63,13 +64,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private val BG = Color(0xFF0E0E10)
-private val TEXT = Color(0xFFF2F2EC)
-private val OLIVE = Color(0xFFC9CDD2)
-private val PANEL = Color(0xFF161618)
-private val RULE = Color(0xFF3A3B3F)
+private val BG = Color(0xFF181818)
+private val TEXT = Color(0xFFEDE6D6)
+private val TITLE = Color(0xFFEBD095)
+private val MUTED = Color(0xFF7D6F4F)
+private val CARD = Color(0xFF1D1E20)
+private val CARD_SEL = Color(0xFF2D2E31)
+private val OLIVE = Color(0xFFCA9B44)
+private val PANEL = Color(0xFF1D1E20)
+private val RULE = Color(0xFF323234)
 private val MONO = FontFamily.Monospace
-private val SQ = RoundedCornerShape(2.dp)
+private val SQ = RoundedCornerShape(12.dp)
 
 data class ChatMsg(val text: String, val fromUser: Boolean, val streaming: Boolean = false, val tools: String = "")
 
@@ -442,23 +447,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val bg = android.graphics.Color.parseColor("#0E0E10")
+        val bg = android.graphics.Color.parseColor("#181818")
         enableEdgeToEdge(SystemBarStyle.dark(bg), SystemBarStyle.dark(bg))
         setContent {
             val scheme = darkColorScheme(
                 background = BG, surface = BG, onBackground = TEXT, onSurface = TEXT,
-                primary = OLIVE, onPrimary = Color(0xFF10140C),
-                primaryContainer = Color(0xFF2A2C30), onPrimaryContainer = TEXT,
+                primary = OLIVE, onPrimary = Color(0xFF1A1405),
+                primaryContainer = CARD_SEL, onPrimaryContainer = TEXT,
                 surfaceVariant = PANEL, onSurfaceVariant = TEXT, outline = RULE, outlineVariant = RULE,
             )
             val b = Typography()
-            fun m(t: androidx.compose.ui.text.TextStyle) = t.copy(fontFamily = MONO)
-            val typo = Typography(
-                titleLarge = m(b.titleLarge).copy(fontWeight = FontWeight.Bold), titleMedium = m(b.titleMedium),
-                bodyLarge = m(b.bodyLarge).copy(fontSize = 14.sp, lineHeight = 21.sp), bodyMedium = m(b.bodyMedium),
-                bodySmall = m(b.bodySmall), labelLarge = m(b.labelLarge), labelMedium = m(b.labelMedium), labelSmall = m(b.labelSmall),
-            )
-            val shapes = Shapes(RoundedCornerShape(2.dp), RoundedCornerShape(2.dp), RoundedCornerShape(2.dp), RoundedCornerShape(2.dp), RoundedCornerShape(2.dp))
+            val typo = Typography(titleLarge = b.titleLarge.copy(fontWeight = FontWeight.Bold), titleMedium = b.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+            val shapes = Shapes(RoundedCornerShape(8.dp), RoundedCornerShape(10.dp), RoundedCornerShape(12.dp), RoundedCornerShape(14.dp), RoundedCornerShape(16.dp))
             MaterialTheme(colorScheme = scheme, typography = typo, shapes = shapes) { ChatScreen() }
         }
     }
@@ -502,7 +502,7 @@ fun ChatScreen(vm: ChatViewModel = viewModel()) {
                     )
                     Box(
                         Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(0f to Color(0xE60E0E10), 0.45f to Color(0x990E0E10), 1f to Color(0xF20E0E10))
+                            Brush.verticalGradient(0f to Color(0xF2181818), 0.45f to Color(0xCC181818), 1f to Color(0xF2181818))
                         )
                     )
                 }
@@ -526,50 +526,52 @@ fun ChatScreen(vm: ChatViewModel = viewModel()) {
 
 @Composable
 private fun Header(ui: UiState, chatMode: Boolean, onSkills: () -> Unit, onModel: () -> Unit) {
-    val h = if (chatMode) 96.dp else 168.dp
-    val inset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    Column {
-        Box(Modifier.fillMaxWidth().height(h + inset)) {
-            AnimatedBanner(Modifier.fillMaxSize(), scrimTo = BG)
-            Column(
-                Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.Bottom,
-            ) {
-                Text(
-                    "VTLo_unrestrict3d", color = TEXT, fontFamily = MONO, fontWeight = FontWeight.Bold,
-                    fontSize = if (chatMode) 20.sp else 26.sp, maxLines = 1,
-                )
+    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(
+            Modifier.fillMaxWidth().clip(SQ).background(CARD).border(1.dp, RULE, SQ).padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Text("VTLo_unrestrict3d", color = TITLE, fontWeight = FontWeight.Bold, fontSize = if (chatMode) 20.sp else 26.sp, maxLines = 1)
+            if (!chatMode) {
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    "ON-DEVICE  ·  UNRESTRICTED  ·  PLAN ONCE, RUN AS CODE", color = Color(0xFFB9BCC1),
-                    fontFamily = MONO, fontSize = 9.sp, letterSpacing = 1.2.sp, maxLines = 1,
-                )
+                Text("On-device · unrestricted · plan once, run as code", color = TITLE, fontSize = 13.sp, maxLines = 1)
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Tab("MODEL", if (ui.ready && ui.backend.isNotEmpty()) ui.backend else "load a model", ui.ready, Modifier.weight(1f), onModel)
+                Tab("SKILLS", if (ui.skillsOn) "tools on" else "tools off", ui.skillsOn, Modifier.weight(1f), onSkills)
+            }
+            if (!chatMode) {
+                Spacer(Modifier.height(12.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(RULE))
+                DotWave(OLIVE, ui.generating, Modifier.fillMaxWidth().height(64.dp))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(RULE))
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+                    Legend("Wave"); Legend(if (ui.generating) "Generating" else "Idle")
+                }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().background(BG).padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                if (ui.ready && ui.backend.isNotEmpty()) "● ${ui.backend}" else "○ OFFLINE CORE",
-                color = if (ui.ready) OLIVE else Color(0xFF8A8D93), fontFamily = MONO, fontSize = 11.sp,
-                letterSpacing = 1.sp, maxLines = 1, modifier = Modifier.weight(1f),
-            )
-            Tab("MODEL", false, onModel)
-            Spacer(Modifier.width(6.dp))
-            Tab("SKILLS", ui.skillsOn, onSkills)
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(RULE))
     }
 }
 
 @Composable
-private fun Tab(label: String, on: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.border(1.dp, if (on) OLIVE else RULE, SQ).clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp)
+private fun Legend(label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(22.dp).height(2.dp).background(OLIVE))
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = TITLE, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun Tab(label: String, sub: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(SQ).background(if (on) CARD_SEL else CARD)
+            .border(if (on) 1.5.dp else 1.dp, if (on) OLIVE else RULE, SQ)
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        Text((if (on) "● " else "") + label, color = if (on) OLIVE else TEXT, fontFamily = MONO, fontSize = 11.sp, letterSpacing = 1.sp)
+        Text(label, color = if (on) OLIVE else MUTED, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text(sub, color = if (on) TITLE else MUTED, fontSize = 11.sp, maxLines = 1)
     }
 }
 
@@ -581,20 +583,20 @@ private fun VButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled:
 private fun VOutlined(
     onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding, content: @Composable RowScope.() -> Unit,
-) = OutlinedButton(onClick, modifier, enabled, shape = SQ, border = BorderStroke(1.dp, RULE), contentPadding = contentPadding, content = content)
+) = OutlinedButton(onClick, modifier, enabled, shape = SQ, border = BorderStroke(1.dp, OLIVE.copy(alpha = 0.6f)), contentPadding = contentPadding, content = content)
 
 @Composable
 private fun Bubble(m: ChatMsg) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.fromUser) Arrangement.End else Arrangement.Start) {
         Column(Modifier.widthIn(max = 340.dp)) {
             Text(
-                if (m.fromUser) "YOU" else "CORE", color = Color(0xFF8A8D93), fontFamily = MONO,
-                fontSize = 9.sp, letterSpacing = 1.5.sp,
+                if (m.fromUser) "You" else "VTLo", color = MUTED,
+                fontSize = 11.sp,
                 modifier = Modifier.padding(bottom = 2.dp).align(if (m.fromUser) Alignment.End else Alignment.Start),
             )
             Surface(
-                color = if (m.fromUser) Color(0xFF222428) else PANEL, shape = SQ,
-                border = BorderStroke(1.dp, if (m.fromUser) OLIVE.copy(alpha = 0.6f) else RULE),
+                color = if (m.fromUser) CARD_SEL else CARD, shape = SQ,
+                border = BorderStroke(if (m.fromUser) 1.5.dp else 1.dp, if (m.fromUser) OLIVE else RULE),
             ) {
                 Text(
                     (if (m.tools.isNotEmpty()) m.tools + "\n" else "") + m.text + if (m.streaming) " ▍" else "",
@@ -618,7 +620,7 @@ private fun InputBar(
         ) {
             OutlinedTextField(
                 input, onInput, Modifier.weight(1f),
-                enabled = !generating, placeholder = { Text("> message") }, maxLines = 5
+                enabled = !generating, placeholder = { Text("Message") }, maxLines = 5
             )
             Spacer(Modifier.width(8.dp))
             if (generating) FilledIconButton(onStop, shape = SQ) { Icon(Icons.Filled.Stop, "Stop") }
@@ -731,11 +733,11 @@ private fun ContextBar(ui: UiState, vm: ChatViewModel) {
     Surface(color = BG) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             VOutlined({ vm.resetContext() }, enabled = !ui.generating, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)) {
-                Text("↺ RESET", color = OLIVE, fontFamily = MONO, fontSize = 11.sp)
+                Text("↺ RESET", color = OLIVE)
             }
             Spacer(Modifier.width(8.dp))
             Box {
-                TextButton({ menu = true }) { Text("ctx ~$used / ${ui.ctxWindow} ▾", color = if (used > ui.ctxWindow * 0.8) Color(0xFFFFB4A8) else TEXT) }
+                TextButton({ menu = true }) { Text("ctx ~$used / ${ui.ctxWindow} ▾", color = if (used > ui.ctxWindow * 0.8) Color(0xFFFFB4A8) else TITLE) }
                 DropdownMenu(menu, { menu = false }) {
                     listOf(2048, 4096, 8192, 16384, 32768).forEach { n ->
                         DropdownMenuItem(
