@@ -15,6 +15,19 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Typography
+import androidx.compose.material3.Shapes
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -50,9 +63,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private val BG = Color(0xFF111112)
+private val BG = Color(0xFF0E0E10)
 private val TEXT = Color(0xFFF2F2EC)
-private val OLIVE = Color(0xFFB2C99C)
+private val OLIVE = Color(0xFFC9CDD2)
+private val PANEL = Color(0xFF161618)
+private val RULE = Color(0xFF3A3B3F)
+private val MONO = FontFamily.Monospace
+private val SQ = RoundedCornerShape(2.dp)
 
 data class ChatMsg(val text: String, val fromUser: Boolean, val streaming: Boolean = false, val tools: String = "")
 
@@ -425,16 +442,24 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val bg = android.graphics.Color.parseColor("#111112")
+        val bg = android.graphics.Color.parseColor("#0E0E10")
         enableEdgeToEdge(SystemBarStyle.dark(bg), SystemBarStyle.dark(bg))
         setContent {
             val scheme = darkColorScheme(
                 background = BG, surface = BG, onBackground = TEXT, onSurface = TEXT,
                 primary = OLIVE, onPrimary = Color(0xFF10140C),
-                primaryContainer = Color(0xFF3C4A2E), onPrimaryContainer = TEXT,
-                surfaceVariant = Color(0xFF26262A), onSurfaceVariant = TEXT,
+                primaryContainer = Color(0xFF2A2C30), onPrimaryContainer = TEXT,
+                surfaceVariant = PANEL, onSurfaceVariant = TEXT, outline = RULE, outlineVariant = RULE,
             )
-            MaterialTheme(colorScheme = scheme) { ChatScreen() }
+            val b = Typography()
+            fun m(t: androidx.compose.ui.text.TextStyle) = t.copy(fontFamily = MONO)
+            val typo = Typography(
+                titleLarge = m(b.titleLarge).copy(fontWeight = FontWeight.Bold), titleMedium = m(b.titleMedium),
+                bodyLarge = m(b.bodyLarge).copy(fontSize = 14.sp, lineHeight = 21.sp), bodyMedium = m(b.bodyMedium),
+                bodySmall = m(b.bodySmall), labelLarge = m(b.labelLarge), labelMedium = m(b.labelMedium), labelSmall = m(b.labelSmall),
+            )
+            val shapes = Shapes(RoundedCornerShape(2.dp), RoundedCornerShape(2.dp), RoundedCornerShape(2.dp), RoundedCornerShape(2.dp), RoundedCornerShape(2.dp))
+            MaterialTheme(colorScheme = scheme, typography = typo, shapes = shapes) { ChatScreen() }
         }
     }
 }
@@ -477,7 +502,7 @@ fun ChatScreen(vm: ChatViewModel = viewModel()) {
                     )
                     Box(
                         Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(0f to Color(0x99111112), 0.5f to Color.Transparent, 1f to Color(0xCC111112))
+                            Brush.verticalGradient(0f to Color(0xE60E0E10), 0.45f to Color(0x990E0E10), 1f to Color(0xF20E0E10))
                         )
                     )
                 }
@@ -501,38 +526,82 @@ fun ChatScreen(vm: ChatViewModel = viewModel()) {
 
 @Composable
 private fun Header(ui: UiState, chatMode: Boolean, onSkills: () -> Unit, onModel: () -> Unit) {
-    val h = if (chatMode) 84.dp else 120.dp
+    val h = if (chatMode) 96.dp else 168.dp
     val inset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    Box(Modifier.fillMaxWidth().height(h + inset)) {
-        AnimatedBanner(Modifier.fillMaxSize(), scrimTo = BG)
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.Bottom,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("VTLo_unrestrict3d", color = TEXT, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                TextButton(onModel) { Text("MODEL", color = OLIVE) }
-                TextButton(onSkills) { Text(if (ui.skillsOn) "SKILLS ●" else "SKILLS", color = OLIVE) }
+    Column {
+        Box(Modifier.fillMaxWidth().height(h + inset)) {
+            AnimatedBanner(Modifier.fillMaxSize(), scrimTo = BG)
+            Column(
+                Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.Bottom,
+            ) {
+                Text(
+                    "VTLo_unrestrict3d", color = TEXT, fontFamily = MONO, fontWeight = FontWeight.Bold,
+                    fontSize = if (chatMode) 20.sp else 26.sp, maxLines = 1,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "ON-DEVICE  ·  UNRESTRICTED  ·  PLAN ONCE, RUN AS CODE", color = Color(0xFFB9BCC1),
+                    fontFamily = MONO, fontSize = 9.sp, letterSpacing = 1.2.sp, maxLines = 1,
+                )
             }
-            if (ui.ready && ui.backend.isNotEmpty())
-                Text("● ${ui.backend}", color = OLIVE, style = MaterialTheme.typography.labelMedium)
         }
+        Row(
+            Modifier.fillMaxWidth().background(BG).padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (ui.ready && ui.backend.isNotEmpty()) "● ${ui.backend}" else "○ OFFLINE CORE",
+                color = if (ui.ready) OLIVE else Color(0xFF8A8D93), fontFamily = MONO, fontSize = 11.sp,
+                letterSpacing = 1.sp, maxLines = 1, modifier = Modifier.weight(1f),
+            )
+            Tab("MODEL", false, onModel)
+            Spacer(Modifier.width(6.dp))
+            Tab("SKILLS", ui.skillsOn, onSkills)
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(RULE))
     }
 }
 
 @Composable
+private fun Tab(label: String, on: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.border(1.dp, if (on) OLIVE else RULE, SQ).clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    ) {
+        Text((if (on) "● " else "") + label, color = if (on) OLIVE else TEXT, fontFamily = MONO, fontSize = 11.sp, letterSpacing = 1.sp)
+    }
+}
+
+@Composable
+private fun VButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) =
+    Button(onClick, modifier, enabled, shape = SQ, content = content)
+
+@Composable
+private fun VOutlined(
+    onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding, content: @Composable RowScope.() -> Unit,
+) = OutlinedButton(onClick, modifier, enabled, shape = SQ, border = BorderStroke(1.dp, RULE), contentPadding = contentPadding, content = content)
+
+@Composable
 private fun Bubble(m: ChatMsg) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.fromUser) Arrangement.End else Arrangement.Start) {
-        Surface(
-            color = if (m.fromUser) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(18.dp), tonalElevation = 1.dp,
-            modifier = Modifier.widthIn(max = 320.dp),
-        ) {
+        Column(Modifier.widthIn(max = 340.dp)) {
             Text(
-                (if (m.tools.isNotEmpty()) m.tools + "\n" else "") + m.text + if (m.streaming) " ▍" else "",
-                Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                color = TEXT, style = MaterialTheme.typography.bodyLarge
+                if (m.fromUser) "YOU" else "CORE", color = Color(0xFF8A8D93), fontFamily = MONO,
+                fontSize = 9.sp, letterSpacing = 1.5.sp,
+                modifier = Modifier.padding(bottom = 2.dp).align(if (m.fromUser) Alignment.End else Alignment.Start),
             )
+            Surface(
+                color = if (m.fromUser) Color(0xFF222428) else PANEL, shape = SQ,
+                border = BorderStroke(1.dp, if (m.fromUser) OLIVE.copy(alpha = 0.6f) else RULE),
+            ) {
+                Text(
+                    (if (m.tools.isNotEmpty()) m.tools + "\n" else "") + m.text + if (m.streaming) " ▍" else "",
+                    Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    color = TEXT, style = MaterialTheme.typography.bodyLarge
+                )
+            }
         }
     }
 }
@@ -542,18 +611,18 @@ private fun InputBar(
     input: String, onInput: (String) -> Unit, ready: Boolean, generating: Boolean,
     onSend: () -> Unit, onStop: () -> Unit,
 ) {
-    Surface(color = BG, tonalElevation = 2.dp) {
+    Surface(color = BG) {
         Row(
             Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedTextField(
                 input, onInput, Modifier.weight(1f),
-                enabled = !generating, placeholder = { Text("Message") }, maxLines = 5
+                enabled = !generating, placeholder = { Text("> message") }, maxLines = 5
             )
             Spacer(Modifier.width(8.dp))
-            if (generating) FilledIconButton(onStop) { Icon(Icons.Filled.Stop, "Stop") }
-            else FilledIconButton(onSend, enabled = ready && input.isNotBlank()) {
+            if (generating) FilledIconButton(onStop, shape = SQ) { Icon(Icons.Filled.Stop, "Stop") }
+            else FilledIconButton(onSend, shape = SQ, enabled = ready && input.isNotBlank()) {
                 Icon(Icons.AutoMirrored.Filled.Send, "Send")
             }
         }
@@ -582,7 +651,7 @@ private fun Hint(
         }
         if (action != null) {
             Spacer(Modifier.height(16.dp))
-            Button(onAction) { Text(action) }
+            VButton(onAction) { Text(action) }
         }
     }
 }
@@ -596,7 +665,7 @@ private fun SkillsSheet(ui: UiState, vm: ChatViewModel, onClose: () -> Unit) {
     var mUrl by remember { mutableStateOf("") }
     var mTok by remember { mutableStateOf("") }
     val tree = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> if (u != null) vm.importSkillTree(u) }
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = Color(0xFF1A1A1C), contentColor = TEXT) {
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = PANEL, shape = SQ, contentColor = TEXT) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -628,8 +697,8 @@ private fun SkillsSheet(ui: UiState, vm: ChatViewModel, onClose: () -> Unit) {
             }
             OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Skill folder URL") })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button({ vm.addSkillUrl(url); url = "" }, enabled = url.isNotBlank() && !ui.skillsBusy) { Text("ADD FROM URL") }
-                OutlinedButton({ tree.launch(null) }, enabled = !ui.skillsBusy) { Text("IMPORT FOLDER") }
+                VButton({ vm.addSkillUrl(url); url = "" }, enabled = url.isNotBlank() && !ui.skillsBusy) { Text("ADD FROM URL") }
+                VOutlined({ tree.launch(null) }, enabled = !ui.skillsBusy) { Text("IMPORT FOLDER") }
             }
             Spacer(Modifier.height(6.dp))
             Text("MCP SERVERS (Streamable HTTP)", color = OLIVE, style = MaterialTheme.typography.labelMedium)
@@ -645,9 +714,9 @@ private fun SkillsSheet(ui: UiState, vm: ChatViewModel, onClose: () -> Unit) {
             OutlinedTextField(mName, { mName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Name") })
             OutlinedTextField(mUrl, { mUrl = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("MCP URL") })
             OutlinedTextField(mTok, { mTok = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Bearer token (optional)") })
-            Button({ vm.addMcp(mName, mUrl, mTok); mName = ""; mUrl = ""; mTok = "" }, enabled = mName.isNotBlank() && mUrl.isNotBlank()) { Text("ADD SERVER") }
+            VButton({ vm.addMcp(mName, mUrl, mTok); mName = ""; mUrl = ""; mTok = "" }, enabled = mName.isNotBlank() && mUrl.isNotBlank()) { Text("ADD SERVER") }
             Spacer(Modifier.height(4.dp))
-            Button(onClose, Modifier.fillMaxWidth()) { Text("APPLY") }
+            VButton(onClose, Modifier.fillMaxWidth()) { Text("APPLY") }
             Text("Applying starts a fresh model context so the new tools are known.", color = TEXT, style = MaterialTheme.typography.bodySmall)
             Spacer(Modifier.height(16.dp))
         }
@@ -661,8 +730,8 @@ private fun ContextBar(ui: UiState, vm: ChatViewModel) {
     var menu by remember { mutableStateOf(false) }
     Surface(color = BG) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton({ vm.resetContext() }, enabled = !ui.generating, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)) {
-                Text("↺ RESET", color = OLIVE)
+            VOutlined({ vm.resetContext() }, enabled = !ui.generating, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)) {
+                Text("↺ RESET", color = OLIVE, fontFamily = MONO, fontSize = 11.sp)
             }
             Spacer(Modifier.width(8.dp))
             Box {
@@ -693,7 +762,7 @@ private fun ModelSheet(ui: UiState, vm: ChatViewModel, onClose: () -> Unit) {
     var file by remember { mutableStateOf("") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) { vm.importModel(u); onClose() } }
     LaunchedEffect(Unit) { vm.refreshModels() }
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = Color(0xFF1A1A1C), contentColor = TEXT) {
+    ModalBottomSheet(onDismissRequest = onClose, containerColor = PANEL, shape = SQ, contentColor = TEXT) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Model", color = TEXT, style = MaterialTheme.typography.titleMedium)
             Text("INSTALLED", color = OLIVE, style = MaterialTheme.typography.labelMedium)
@@ -708,15 +777,15 @@ private fun ModelSheet(ui: UiState, vm: ChatViewModel, onClose: () -> Unit) {
                     TextButton({ vm.deleteModel(name) }, enabled = !ui.generating) { Text("✕", color = TEXT) }
                 }
             }
-            OutlinedButton({ picker.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) { Text("LOAD FROM STORAGE") }
+            VOutlined({ picker.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth()) { Text("LOAD FROM STORAGE") }
             Spacer(Modifier.height(4.dp))
             Text("HUGGING FACE", color = OLIVE, style = MaterialTheme.typography.labelMedium)
             OutlinedTextField(repo, { repo = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Repo (owner/name)") })
             OutlinedTextField(token, { token = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Access token (optional)") },
                 visualTransformation = PasswordVisualTransformation())
-            Button({ vm.hfFind(repo, token) }, enabled = repo.contains('/') && !ui.hfBusy && ui.dlName.isEmpty()) { Text("FIND .litertlm FILES") }
+            VButton({ vm.hfFind(repo, token) }, enabled = repo.contains('/') && !ui.hfBusy && ui.dlName.isEmpty()) { Text("FIND .litertlm FILES") }
             ui.hfFiles.forEach { (n, size) ->
-                OutlinedButton({ file = n }, Modifier.fillMaxWidth()) {
+                VOutlined({ file = n }, Modifier.fillMaxWidth()) {
                     Text((if (file == n) "● " else "") + n + (if (size > 0) "  ·  ${size shr 20} MB" else ""), color = TEXT, maxLines = 2)
                 }
             }
@@ -727,9 +796,9 @@ private fun ModelSheet(ui: UiState, vm: ChatViewModel, onClose: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text("${ui.dlMb} / ${ui.dlTotalMb} MB", color = TEXT, style = MaterialTheme.typography.bodySmall)
-                OutlinedButton({ vm.cancelDownload() }) { Text("CANCEL") }
+                VOutlined({ vm.cancelDownload() }) { Text("CANCEL") }
             } else {
-                Button({ vm.hfDownload(repo, file, token) }, enabled = repo.contains('/') && file.isNotBlank() && !ui.hfBusy) { Text("DOWNLOAD") }
+                VButton({ vm.hfDownload(repo, file, token) }, enabled = repo.contains('/') && file.isNotBlank() && !ui.hfBusy) { Text("DOWNLOAD") }
             }
             if (ui.hfMsg.isNotBlank()) Text(ui.hfMsg, color = OLIVE, style = MaterialTheme.typography.bodySmall)
             Text("The token is only sent to huggingface.co and stays on this phone.", color = TEXT, style = MaterialTheme.typography.bodySmall)

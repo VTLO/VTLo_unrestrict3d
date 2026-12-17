@@ -1,6 +1,5 @@
 package com.vtlo.unrestrict3d
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -9,81 +8,69 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import com.vtlo.unrestrict3d.R
-import kotlinx.coroutines.delay
+import androidx.compose.ui.unit.dp
 
-private val BANNERS = listOf(
-    R.drawable.banner_triptych,
-    R.drawable.banner_robots,
-    R.drawable.banner_heatsink,
-    R.drawable.banner_glitch,
-)
-private val VBIAS = floatArrayOf(0f, 0.15f, -0.1f, 0f)
+private val PANELS = listOf(R.drawable.panel_left, R.drawable.panel_mid, R.drawable.panel_right)
+private val DESAT = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.15f) })
 
 /**
- * Top banner: the four reference pictures cross-fade every few seconds while a slow pan/zoom
- * (Ken Burns), CRT scan-lines and a sweeping light line run over them. A scrim keeps the header
- * text readable and fades the banner into the screen background.
+ * Same layout as the repo banner: three panels side by side (surface, drawing, robots) with thin
+ * dark seams, a slow pan on each, CRT scan-lines, a sweeping light line, and a fade into the
+ * screen background at the bottom so the title sits on it.
  */
 @Composable
-fun AnimatedBanner(modifier: Modifier = Modifier, scrimTo: Color = Color(0xFF111112)) {
-    var idx by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) { delay(4800); idx = (idx + 1) % BANNERS.size }
-    }
+fun AnimatedBanner(modifier: Modifier = Modifier, scrimTo: Color = Color(0xFF0E0E10)) {
     val t = rememberInfiniteTransition(label = "banner")
-    val pan by t.animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse), label = "pan")
-    val sweep by t.animateFloat(0f, 1f, infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Restart), label = "sweep")
-
-    Box(modifier) {
-        Crossfade(targetState = idx, animationSpec = tween(1000), label = "xfade") { i ->
-            Image(
-                painter = painterResource(BANNERS[i]),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = BiasAlignment((pan * 2f - 1f) * 0.7f, VBIAS[i]),
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    val z = 1.12f + 0.08f * pan
-                    scaleX = z; scaleY = z
-                },
-            )
+    val pan by t.animateFloat(-1f, 1f, infiniteRepeatable(tween(11000, easing = LinearEasing), RepeatMode.Reverse), label = "pan")
+    val sweep by t.animateFloat(0f, 1f, infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart), label = "sweep")
+    Box(modifier.background(scrimTo)) {
+        Row(Modifier.fillMaxSize()) {
+            PANELS.forEachIndexed { i, res ->
+                if (i > 0) Box(Modifier.width(2.dp).fillMaxHeight().background(scrimTo))
+                Box(Modifier.weight(1f).fillMaxHeight().clipToBounds()) {
+                    Image(
+                        painterResource(res), null,
+                        Modifier.fillMaxSize().graphicsLayer { scaleX = 1.18f; scaleY = 1.18f },
+                        contentScale = ContentScale.Crop,
+                        alignment = BiasAlignment(pan * (if (i == 1) -0.5f else 0.5f), 0f),
+                        colorFilter = DESAT,
+                        alpha = 0.92f,
+                    )
+                }
+            }
         }
         Canvas(Modifier.fillMaxSize()) {
             var y = 0f
-            while (y < size.height) { // scan-lines
-                drawLine(Color(0x22000000), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5f)
-                y += 5f
+            while (y < size.height) {
+                drawLine(Color(0x30000000), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5f)
+                y += 4f
             }
-            val sy = size.height * sweep // light sweep
-            drawLine(Color(0x33FFFFFF), Offset(0f, sy), Offset(size.width, sy), strokeWidth = 2f)
+            val sy = size.height * sweep
+            drawLine(Color(0x22FFFFFF), Offset(0f, sy), Offset(size.width, sy), strokeWidth = 2f)
         }
         Box(
-            Modifier.fillMaxSize().drawBehind {
-                drawRect(
-                    Brush.verticalGradient(
-                        0.0f to Color(0x99000000),
-                        0.55f to Color(0x55000000),
-                        1.0f to scrimTo,
-                    )
-                )
-            }
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(0f to Color(0x66000000), 0.45f to Color(0x22000000), 0.85f to scrimTo.copy(alpha = 0.92f), 1f to scrimTo)
+            )
         )
     }
 }
