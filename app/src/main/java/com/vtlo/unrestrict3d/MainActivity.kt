@@ -589,11 +589,6 @@ private fun VOutlined(
 private fun Bubble(m: ChatMsg) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (m.fromUser) Arrangement.End else Arrangement.Start) {
         Column(Modifier.widthIn(max = 340.dp)) {
-            Text(
-                if (m.fromUser) "You" else "VTLo", color = MUTED,
-                fontSize = 11.sp,
-                modifier = Modifier.padding(bottom = 2.dp).align(if (m.fromUser) Alignment.End else Alignment.Start),
-            )
             Surface(
                 color = if (m.fromUser) CARD_SEL else CARD, shape = SQ,
                 border = BorderStroke(if (m.fromUser) 1.5.dp else 1.dp, if (m.fromUser) OLIVE else RULE),

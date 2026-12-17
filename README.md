@@ -15,6 +15,8 @@ Two Android builds of the same idea: a private chat that runs a model on your ph
 | **APK** | [`VTLo_unrestrict3d-arm64.apk`](https://github.com/VTLO/VTLo_unrestrict3d/releases/latest/download/VTLo_unrestrict3d-arm64.apk) | [`VTLo_unrestrict3d-arm64TWO.apk`](https://github.com/VTLO/VTLo_unrestrict3d/releases/latest/download/VTLo_unrestrict3d-arm64TWO.apk) |
 | Source | [repo root](.) | [`two/`](two) |
 
+Direct download of ONE from the repo: [`releases/VTLo_unrestrict3d-arm64.apk`](https://github.com/VTLO/VTLo_unrestrict3d/raw/main/releases/VTLo_unrestrict3d-arm64.apk).
+
 Both APKs are debug-signed. ONE and TWO use different app ids and install side by side; installing over a build signed with another key requires uninstalling first.
 
 ---
@@ -25,7 +27,7 @@ Offline inference. The internet is only used by skills and MCP tool calls, and o
 
 - **Install** — open the APK (allow unknown apps), tap **IMPORT MODEL**, pick your `.litertlm`.
 - **Model** — tap **MODEL**: load from storage, or search a Hugging Face repo (`owner/name`, optional token) and download a `.litertlm` (resumable). Context window 2k–32k tokens; **RESET** clears it, **Auto-reset** does it at about 85% full.
-- **Skills & tools** — tap **SKILLS** (off by default). Skills use the AI Edge Gallery format (`SKILL.md` + optional `scripts/index.html`); the model gets `load_skill`, `run_js` and `run_intent`. Streamable-HTTP MCP servers expose all their tools.
+- **Skills & tools** — tap **SKILLS** (off by default). Skills use the AI Edge Gallery format (`SKILL.md` + optional `scripts/index.html`); the model gets `load_skill`, `run_js`, `run_intent` and `web_fetch`. `web_fetch` is built in (gakido-style: browser header profiles, cookies, redirects, retries, optional JavaScript render in a hidden WebView), so pages are read inside the app and no browser is ever launched. Streamable-HTTP MCP servers expose all their tools.
 - **Build** — `flake.nix` pins JDK 21, Gradle 9, Android SDK 37, AGP 9.2.1:
 
 ```
